@@ -20,7 +20,7 @@
 // clockwise quarter turn, 1 a half turn, 2 a counter-clockwise quarter turn.
 // A cube is kept as cubies: cp/co (8 corners), ep/eo (12 edges).
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const FACES = 'URFDLB';
@@ -896,12 +896,21 @@ export function solveOne(facelets: string, cube: Cubies): string {
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// The grader reads /output as another user than the one this program runs
+// as, so outputs must be readable by everyone: a plain umask (022) plus an
+// explicit chmod on every directory and file written, so no run depends on
+// the sandbox's default umask.
+process.umask(0o022);
 buildTables();
 for (const id of readdirSync(INPUT_DIR).sort()) {
   const facelets = readFileSync(join(INPUT_DIR, id, 'cube.txt'), 'utf8').trim();
   const cube = parseFacelets(facelets);
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
   const solution = solveOne(facelets, cube);
-  mkdirSync(join(OUTPUT_DIR, id), { recursive: true });
-  writeFileSync(join(OUTPUT_DIR, id, 'solution.txt'), solution + '\n');
+  const dir = join(OUTPUT_DIR, id);
+  const file = join(dir, 'solution.txt');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, solution + '\n');
+  chmodSync(dir, 0o755);
+  chmodSync(file, 0o644);
 }
